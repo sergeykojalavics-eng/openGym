@@ -1,3 +1,5 @@
+import { DEMO } from '../lib/demo.js'
+import { gymProgressionOn } from '../lib/gym-personal.js'
 import { isFavRoutine, toggleFavRoutine } from '../lib/routine-favs.js'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -532,6 +534,10 @@ export default function RoutineEdit() {
       <SelectRow icon="chartLine" title={t('Progression')} sheetTitle={t('Progression')}
         value={r.prog || profileRule(S)} onChange={v => update(s => { s.routines.find(x => x.id === id).prog = v })}
         options={POLICIES_FOR.reps.map(p => ({ value: p, label: t(POLICY_NAME[p]), subtitle: t(POLICY_DESC[p]) }))} />
+      {DEMO && !r.excludeFromProgression && <Row icon="chartLine" title="Прогрессия GYM по подходам"
+        subtitle="Для обычных рабочих подходов с весом, включая пирамиды: повышение только после верхней цели повторов и RIR 1–2.">
+        <Switch checked={gymProgressionOn(r)} onChange={v=>update(s=>{s.routines.find(x=>x.id===id).gymProgression=v})}/>
+      </Row>}
       {/* Its folder in Plan (Q11): a block, a goal, or Archive. */}
       <RoutineFolderRow r={r} />
       {/* How the routine runs (lib/circuit.js): set by set, or on the clock as one circuit. */}

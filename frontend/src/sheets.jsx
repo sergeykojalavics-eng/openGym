@@ -1,3 +1,4 @@
+import { DEMO } from './lib/demo.js'
 import { tempoSheet } from './components/Tempo.jsx'
 import { useCircuit } from './store/useCircuit.js'
 import { CircuitResults } from './components/CircuitCard.jsx'
@@ -3459,6 +3460,7 @@ function DayOverride({ iso, close }) {
   // one here collapses a combined day to it (docs/dev/COMBINE_ROUTINES.md §8). The check marks
   // show everything currently planned for the day.
   const effIds = effectiveRoutineIds(st, iso)
+  const [pickedIds, setPickedIds] = useState(effIds)
   // A planned day in the past with nothing logged was missed — or trained and never logged,
   // like a run you forgot to start the app for (#284). Logging it opens "Log a past workout" on
   // that date with the day's routines picked, where the time and the duration can still change.
@@ -3487,10 +3489,17 @@ function DayOverride({ iso, close }) {
     close()
     toast(v === '' ? t('Back to weekly plan') : v === 'rest' ? t('{0} set to rest', fmtDate(iso)) : t('{0} planned for {1}', (st.routines.find(r => r.id === v) || {}).name, fmtDate(iso)))
   }
-  const row = r => <div key={r.id} className="item" {...tappable(() => set(r.id))}>
+  const multi = DEMO && remaining.length === 0
+  const toggle = id => setPickedIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids,id])
+  const saveMulti = () => {
+    update(s => { s.dayPlan[iso] = pickedIds.length ? [...pickedIds] : 'rest' })
+    close()
+    toast('План дня сохранён')
+  }
+  const row = r => <div key={r.id} className="item" {...tappable(() => multi ? toggle(r.id) : set(r.id))}>
     <span className="lrow-i"><Icon name={glyphOf(r.emoji)} /></span>
     <div className="grow"><div className="tt">{r.name}</div><div className="ss">{pinnedOn[r.id] && pinnedOn[r.id] !== iso ? fmtDate(pinnedOn[r.id], true) : exCount(r.ex.length)}</div></div>
-    {effIds.includes(r.id) && <Icon name="check" className="accent" />}</div>
+    {(multi ? pickedIds : effIds).includes(r.id) && <Icon name="check" className="accent" />}</div>
   return <>
     <h3>{fmtDate(iso, true)}</h3>
     <div className="muted small" style={{ marginBottom: 12 }}>{t('Weekly plan:')} {weeklyNames.length ? deriveSessionName(weeklyNames) : t('Rest')}{changed && <span style={{ color: 'var(--orange-ink)' }}> · {t('changed for this day')}</span>}<br />{t('Sick, missed a day or want a different session? Pick what to train instead.')}</div>
@@ -3526,11 +3535,13 @@ function DayOverride({ iso, close }) {
       <h4 className="sec" style={{ marginTop: 0 }}>{ownLoop ? t('Your loop') : t('Coach week')}</h4>
       <div className="list" style={{ marginBottom: 8 }}>{coach.map(row)}</div>
     </>}
+    {multi && <p className="muted small">Выбери все тренировки на эту дату — например, утреннюю мобильность, A и заминку.</p>}
     <div className="list">
       {st.routines.filter(r => !remaining.includes(r.id)).map(row)}
       <div className="item" {...tappable(() => set('rest'))}><span className="lrow-i" style={{ background: 'var(--surface-3)' }}><Icon name="moon" /></span><div className="grow"><div className="tt">{t('Rest / skip this day')}</div></div>{effIds.length === 0 && <Icon name="check" className="accent" />}</div>
       {hasOvr && <div className="item" {...tappable(() => set(''))}><span className="lrow-i" style={{ background: 'var(--surface-3)' }}><Icon name="reset" /></span><div className="grow"><div className="tt">{t('Back to weekly plan')}</div></div></div>}
     </div>
+    {multi && <Button variant="primary" onClick={saveMulti}>Сохранить план · {pickedIds.length}</Button>}
   </>
 }
 export const dayOverrideSheet = iso => ui().openSheet(close => <DayOverride iso={iso} close={close} />)

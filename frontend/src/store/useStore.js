@@ -2289,6 +2289,11 @@ export const useStore = create((set, get) => {
       // Personal GitHub Pages build: no backend, no demo seeding. loadState() has
       // already restored this browser's saved profile, or created a fresh empty one.
       if (DEMO) {
+        // One-time personal defaults without replacing any workout, routine or history.
+        if (localStorage.getItem('gym_personal_v05') !== '1') {
+          get().update(s => { s.volumeWarmups = true; if (!s.effort || s.effort === 'none') s.effort = 'rir'; s.warmupAuto = 'off' }, false)
+          localStorage.setItem('gym_personal_v05', '1')
+        }
         get().setGuest(true)
         finishBoot()
         return

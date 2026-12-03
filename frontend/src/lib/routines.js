@@ -43,7 +43,11 @@ export function deleteRoutine(s, id) {
   })
   const dropped = {}
   Object.keys(s.dayPlan || {}).forEach(iso => {
-    if (s.dayPlan[iso] === id) { dropped[iso] = id; delete s.dayPlan[iso] }
+    if (Array.isArray(s.dayPlan[iso]) && s.dayPlan[iso].includes(id)) {
+      dropped[iso] = [...s.dayPlan[iso]]
+      s.dayPlan[iso] = s.dayPlan[iso].filter(rid => rid !== id)
+      if (!s.dayPlan[iso].length) s.dayPlan[iso] = 'rest'
+    } else if (s.dayPlan[iso] === id) { dropped[iso] = id; delete s.dayPlan[iso] }
   })
   return dropped
 }
@@ -65,7 +69,7 @@ export function routineSnapshot(S, id) {
     if (at >= 0) week[d] = at
   })
   const dayPlan = {}
-  Object.keys(S.dayPlan || {}).forEach(iso => { if (S.dayPlan[iso] === id) dayPlan[iso] = id })
+  Object.keys(S.dayPlan || {}).forEach(iso => { if (S.dayPlan[iso] === id || (Array.isArray(S.dayPlan[iso]) && S.dayPlan[iso].includes(id))) dayPlan[iso] = S.dayPlan[iso] })
   const seqAt = Array.isArray(S.rotation?.sequence) ? S.rotation.sequence.indexOf(id) : -1
   const queueAt = Array.isArray(S.queue?.ids) ? S.queue.ids.indexOf(id) : -1
   return { routine: structuredClone(S.routines[index]), index, week, dayPlan, seqAt, queueAt }
@@ -94,7 +98,11 @@ export function restoreRoutine(s, snap) {
     s.week[d] = putBack(s.week[d] == null ? [] : [].concat(s.week[d]), at, id)
   })
   if (Object.keys(snap.dayPlan).length) s.dayPlan = s.dayPlan || {}
-  Object.keys(snap.dayPlan).forEach(iso => { if (s.dayPlan[iso] == null) s.dayPlan[iso] = id })
+  Object.keys(snap.dayPlan).forEach(iso => { if (Array.isArray(snap.dayPlan[iso])) {
+    const current=s.dayPlan[iso]
+    if (Array.isArray(current)) s.dayPlan[iso] = [...new Set([...current,id])]
+    else if (current === 'rest' || current == null) s.dayPlan[iso] = [id]
+  } else if (s.dayPlan[iso] == null) s.dayPlan[iso] = id })
   if (snap.seqAt >= 0 && Array.isArray(s.rotation?.sequence)) {
     s.rotation = { ...s.rotation, sequence: putBack(s.rotation.sequence, snap.seqAt, id) }
   }

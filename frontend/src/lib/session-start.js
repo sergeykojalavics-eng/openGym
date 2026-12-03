@@ -1,3 +1,5 @@
+import { DEMO } from './demo.js'
+import { gymProgressionOn, gymCanProgress, progressGymRows, gymStepLimit } from './gym-personal.js'
 // How a session's exercise entries are built from a routine. Shared by the live start and by
 // "log a past workout", which is the same screen pointed at another day — both must walk up
 // to identical entries, or the two paths drift apart the first time a prescription rule changes.
@@ -134,6 +136,8 @@ function planEntry(stored, cfg, routine, { noProg = false } = {}) {
   }
   // What the rows are built from: the routine's own, with a deload week's fewer sets.
   const rowCfg = cycle ? { ...cfg, sets: plan.sets } : cfg
+  const gymMode = !noProg && !slot && !cycle && gymProgressionOn(routine) && gymCanProgress(cfg) && !backoffStepOf(cfg, st.unit)
+  if (gymMode) plan = { policy: 'off', kind: 'off' }
   const policyKind = plan.kind
   if (slot) plan = programmePlan(st, cfg, plan, slot, step)
   const planReps = !startsFromLast(st) || plan.kind === 'programme'
@@ -159,13 +163,32 @@ function planEntry(stored, cfg, routine, { noProg = false } = {}) {
   const built = rowsOnOwned(applyPrescription(buildSets(st, warmCarry || block ? { ...rowCfg, warmupSets: 0 } : rowCfg, buildOpts), plan, ramp, barFloor(st, cfg.id), isAssisted(cfg)), owned)
   const rows = backoffStep ? applyBackoff(built, backoffStep) : built
   const shaped = applyIntensifierPlan(rows, cfg, dropGrid(st, cfg))
-  const sets = warmCarry ? withCarriedWarmups(shaped, warmCarry, modeOf(cfg), cfg, ramp, barFloor(st, cfg.id))
+  let sets = warmCarry ? withCarriedWarmups(shaped, warmCarry, modeOf(cfg), cfg, ramp, barFloor(st, cfg.id))
     : block ? withWarmupBlock(st, cfg, shaped, { grid: dropGrid(st, cfg), floor: barFloor(st, cfg.id), unit: st.unit })
       : shaped
+  // A fixed planned warm-up never follows automatic progression. If the plan itself
+  // has been edited, use its new setup rather than the old block.
+  if (DEMO && !noProg) {
+    const last = lastEntryFor(st, cfg.id, routine?.id)
+    const source = warmupSource(st, cfg).kind
+    const same = last?.rid === routine?.id && last?.target &&
+      ['warmup','warmupSets','warmupRows'].every(k => JSON.stringify(last.target[k] ?? null) === JSON.stringify(cfg[k] ?? null))
+    const count = sets.filter(isWarmupRow).length
+    if (same && last.warmups?.length && (source === 'own' || (source === 'count' && last.warmups.length === count))) {
+      sets = [...last.warmups.map(row => carriedWarmupRow(row, modeOf(cfg))), ...sets.filter(row => !isWarmupRow(row))]
+    }
+  }
+  if (gymMode) {
+    // Preserve the saved first work load as baseline, and keep the warm-up block untouched.
+    const last = lastEntryFor(st, cfg.id, routine?.id)
+    const limit = gymStepLimit(cfg, st.unit)
+    sets = progressGymRows(sets, last?.rid === routine?.id ? last : null, cfg, Math.min(step, limit), owned)
+  }
   // `preType` is the routine editor's memory of the slot before a routine type (lib/circuit.js), not a target.
   const { preType: _preType, ...target } = cfg
   // Stamped on the session, so the meaning it was logged with stays with it (dumbbells.js).
   if (meaning !== 'as') target.dbLoad = meaning
+  if (gymMode) target.gymProgression = true
   // The target says what the rows open at, so it sits on the same rack (rowsOnOwned above).
   if (owned && plan.weight > 0) plan = { ...plan, weight: ownedFloor(owned, plan.weight) }
   if (plan.weight != null) target.weight = plan.weight

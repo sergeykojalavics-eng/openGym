@@ -585,8 +585,8 @@ export function bestWeightFor(S, exId, as) {
  * are thin wrappers. `[]` — a stray empty array, or a key that is absent — all mean rest, so
  * "is this a rest day?" is `effectiveRoutineIds(S, iso).length === 0`.
  *
- * `S.dayPlan[iso]` stays scalar (a routine id, the `'rest'` sentinel, or undefined): the
- * per-date override and Start-time are single-pick. All array-tolerance is on `S.week`.
+ * Per-date overrides may also be lists in the personal GYM build. Legacy scalar overrides
+ * and queue pins keep their original meaning.
  *
  * A coach week (`S.queue`, lib/queue.js) has no weekdays: its sessions are done in order, and
  * the first undone one is today's session — so it goes in front of whatever the weekday
@@ -601,6 +601,7 @@ export function bestWeightFor(S, exId, as) {
  */
 export function effectiveRoutineIds(S, iso, today = todayISO()) {
   const ov = S.dayPlan[iso]
+  if (Array.isArray(ov)) return [...new Set(ov)].filter(id => S.routines.some(r => r.id === id))
   if (ov === 'rest') return []
   const pin = pinState(S, ov, today, iso)
   if (!pin && ov && S.routines.some(r => r.id === ov)) return [ov]

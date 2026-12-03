@@ -5,7 +5,7 @@ import { localTZ } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { registerCustom, healCustomEx } from '../lib/exercises.js'
 import { syncGymInventory } from '../lib/gym-inventory.js'
-import { DEMO, DEMO_SEEDED } from '../lib/demo.js'
+import { DEMO } from '../lib/demo.js'
 import { rememberDefaultLang } from '../lib/default-lang.js'
 import { guestAllowed } from '../lib/guest.js'
 import { stateJson } from '../lib/state-json.js'
@@ -2202,13 +2202,10 @@ export const useStore = create((set, get) => {
       }
     },
 
-    // Demo build only: drop the seeded example profile back in (Settings → "Reset demo data").
-    // Dynamic import so the generator never ships in a self-hosted bundle.
+    // Personal GitHub Pages build: an explicit reset starts an empty local profile.
+    // Never call this automatically on boot; the user's existing data must survive updates.
     async resetDemo() {
-      const { buildDemoState } = await import('../lib/demoSeed.js')
-      markOwed(false)
-      persist(Object.assign(clone(DEF), { accent: NEW_ACCENT }, buildDemoState()), false)
-      // The demo's photos and videos were only ever in this browser, and the reset takes them too.
+      await get().resetEverything()
       await mediaStore.clearAll().catch(() => {})
     },
 
@@ -2289,12 +2286,9 @@ export const useStore = create((set, get) => {
         finishBoot({ needsMobileOnboarding: !remote && !hasData(get().S) })
         return
       }
-      // Demo build (GitHub Pages): no backend at all — seed once, stay in guest mode.
+      // Personal GitHub Pages build: no backend, no demo seeding. loadState() has
+      // already restored this browser's saved profile, or created a fresh empty one.
       if (DEMO) {
-        if (!localStorage.getItem(DEMO_SEEDED)) {
-          localStorage.setItem(DEMO_SEEDED, '1')
-          await get().resetDemo()
-        }
         get().setGuest(true)
         finishBoot()
         return
